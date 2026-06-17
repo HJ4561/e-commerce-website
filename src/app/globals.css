@@ -1,26 +1,188 @@
-@import "tailwindcss";
+/* app/globals.css – "Botanica Vivid" Theme with Amber Accent */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,300;1,9..144,400;1,9..144,500&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&display=swap');
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* ── Foundation ─────────────────────────────── */
+  --bg-primary:    #f2f7f1;   /* cool green-tinted white */
+  --bg-secondary:  #e8f2e6;   /* light sage wash */
+  --bg-card:       #ffffff;
+  --bg-elevated:   #fdfffe;
+  --bg-dark:       #0d1f12;   /* deep forest black */
+  --bg-dark-2:     #152b1a;
+
+  /* ── Palette ────────────────────────────────── */
+  /* Vivid Fern — primary brand */
+  --fern:          #1f7a3e;
+  --fern-light:    #3da35f;
+  --fern-pale:     #d0edda;
+  --fern-deep:     #145a2e;
+
+  /* Electric Terracotta — contrast punch */
+  --terra:         #e84c1e;
+  --terra-light:   #f07550;
+  --terra-pale:    #fde8e0;
+  --terra-deep:    #b33610;
+
+  /* Amber/Gold — warm accent */
+  --amber:         #d9a91a;
+  --amber-light:   #e6b832;
+  --amber-pale:    #fef5e0;
+  --amber-deep:    #b88a12;
+
+  /* Saffron — warm accent (kept for compatibility) */
+  --saffron:       #e6900a;
+  --saffron-light: #f4b03f;
+  --saffron-pale:  #fef2d8;
+
+  /* Ink — text & darks */
+  --ink:           #0c1c10;
+  --ink-mid:       #2b4030;
+  --ink-soft:      #4a6454;
+  --ink-mute:      #7a9485;
+
+  /* Utility neutrals */
+  --cream:         #f9f4ed;
+  --linen:         #ecdfd1;
+  --chalk:         #fafdf9;
+  --stone:         #a0b5a6;
+
+  /* ── Text ───────────────────────────────────── */
+  --text-primary:   #0c1c10;
+  --text-secondary: #2b4030;
+  --text-muted:     #527060;
+  --text-light:     #90b09a;
+
+  /* ── Borders ────────────────────────────────── */
+  --border-light:   #c8dfcc;
+  --border-mid:     #a8c8ae;
+  --border-focus:   #1f7a3e;
+
+  /* ── Shadows (amber-tinted) ─────────────────── */
+  --shadow-xs: 0 1px 3px rgba(12,28,16,0.08);
+  --shadow-sm: 0 2px 8px rgba(12,28,16,0.09), 0 1px 2px rgba(12,28,16,0.05);
+  --shadow-md: 0 6px 24px rgba(12,28,16,0.11), 0 2px 6px rgba(12,28,16,0.06);
+  --shadow-lg: 0 16px 48px rgba(12,28,16,0.14), 0 4px 12px rgba(12,28,16,0.07);
+  --shadow-xl: 0 32px 80px rgba(12,28,16,0.18), 0 8px 24px rgba(12,28,16,0.09);
+
+  /* ── Radius ─────────────────────────────────── */
+  --r-sm:  8px;
+  --r-md:  14px;
+  --r-lg:  20px;
+  --r-xl:  28px;
+  --r-2xl: 40px;
+  --r-pill:999px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+html { scroll-behavior: smooth; }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+
+/* Custom scrollbar - amber themed */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-secondary); }
+::-webkit-scrollbar-thumb { background: var(--amber-pale); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--amber-light); }
+
+a, button { transition: all 0.22s ease; }
+
+.container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+/* ── Animations ─────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes float {
+  0%,100% { transform: translateY(0) rotate(-0.5deg); }
+  50%      { transform: translateY(-12px) rotate(0.5deg); }
+}
+@keyframes float2 {
+  0%,100% { transform: translateY(0); }
+  55%     { transform: translateY(-8px); }
+}
+@keyframes marqL {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes marqR {
+  0%   { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes slideL {
+  from { opacity: 0; transform: translateX(-40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideR {
+  from { opacity: 0; transform: translateX(40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position:  200% center; }
+}
+@keyframes marqueeScroll {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-33.33%); }
+}
+@keyframes pulseRing {
+  0%   { transform: scale(1);   opacity: .6; }
+  100% { transform: scale(1.5); opacity: 0;  }
+}
+
+@media (max-width: 768px) {
+  .container { padding: 0 20px; }
+}
+/* Add this to your globals.css if not present */
+.container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding: 0 20px;
+  }
+}
+/* Make action buttons appear on card hover */
+.product-card:hover .action-buttons {
+  opacity: 1 !important;
+}
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
