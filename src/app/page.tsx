@@ -1,4 +1,4 @@
-// app/page.tsx – Botanica Vivid Theme
+// app/page.tsx – Botanica Vivid Theme with API Integration
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -7,6 +7,7 @@ import Footer from "@/components/Footer";
 import Stars from "@/components/Stars";
 import ProductCard from "@/components/ProductCard";
 import ChatbotWidget from "@/components/ChatbotWidget";
+import { productAPI, categoryAPI } from "@/lib/api";
 import {
   BadgeCheck,
   HandHeart,
@@ -24,8 +25,6 @@ import {
   HERO_IMG3,
   LOOP_IMGS,
   LOGOS,
-  CATS,
-  PRODUCTS,
   TESTIMONIALS,
   PRODUCT_IMGS,
 } from "@/lib/data";
@@ -62,7 +61,7 @@ function AnnouncementBar() {
             fontSize: "0.74rem", fontWeight: 600, letterSpacing: "0.07em", color: "#d0edda",
           }}>
             {[
-              { text: "Free Shipping Over $50" },
+              { text: "Free Shipping Over PKR 5,000" },
               { text: null },
               { text: "Handcrafted With Love" },
               { text: null },
@@ -90,24 +89,110 @@ export default function HomePage() {
   const [activeCat, setActiveCat] = useState(0);
   const [activeTab, setActiveTab] = useState("All");
   const [testi, setTesti] = useState(0);
+  
+  // API States
+  const [products, setProducts] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [featuredProducts, setFeaturedProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [categoryProducts, setCategoryProducts] = useState<any[]>([]);
 
   useEffect(() => {
     const t = setTimeout(() => setHeroIn(true), 80);
     const ti = setInterval(() => setTesti(p => (p + 1) % TESTIMONIALS.length), 4500);
+    loadData();
     return () => { clearTimeout(t); clearInterval(ti); };
   }, []);
 
-  const tabs = ["All", "Kitchen", "Home", "Wellness", "Decor", "Accessories"];
-  const filtered = activeTab === "All" ? PRODUCTS : PRODUCTS.filter(p => p.cat === activeTab);
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      // Load categories
+      const categoriesRes = await categoryAPI.getAll();
+      const catsData = categoriesRes.results || categoriesRes || [];
+      setCategories(catsData);
 
-  const categoriesWithIcons = [
-    { ...CATS[0], icon: <PenTool size={22} strokeWidth={1.8} /> },
-    { ...CATS[1], icon: <Flower2 size={22} strokeWidth={1.8} /> },
-    { ...CATS[2], icon: <Leaf size={22} strokeWidth={1.8} /> },
-    { ...CATS[3], icon: <Sparkles size={22} strokeWidth={1.8} /> },
-    { ...CATS[4], icon: <PenTool size={22} strokeWidth={1.8} /> },
-    { ...CATS[5], icon: <Flower2 size={22} strokeWidth={1.8} /> },
-  ];
+      // Load featured products
+      const featuredRes = await productAPI.getFeatured();
+      const featuredData = featuredRes.results || featuredRes || [];
+      setFeaturedProducts(featuredData.slice(0, 6));
+
+      // Load all products for filtering
+      const productsRes = await productAPI.getAll({ page_size: 20 });
+      const productsData = productsRes.results || productsRes || [];
+      setProducts(productsData);
+
+    } catch (error) {
+      console.error("Error loading homepage data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Load products by category for the category section
+  useEffect(() => {
+    if (categories.length > 0 && categories[activeCat]) {
+      loadCategoryProducts(categories[activeCat].id);
+    }
+  }, [activeCat, categories]);
+
+  const loadCategoryProducts = async (categoryId: number) => {
+    try {
+      const res = await productAPI.getAll({ category: categoryId, page_size: 8 });
+      const data = res.results || res || [];
+      setCategoryProducts(data);
+    } catch (error) {
+      console.error("Error loading category products:", error);
+    }
+  };
+
+  // Filter products by tab
+  const getFilteredProducts = () => {
+    if (activeTab === "All") return featuredProducts;
+    const category = categories.find(c => c.name === activeTab);
+    if (category) {
+      return featuredProducts.filter(p => p.category_id === category.id || p.category_name === activeTab);
+    }
+    return featuredProducts;
+  };
+
+  const filteredProducts = getFilteredProducts();
+
+  // Map categories with icons (using real categories)
+  const categoriesWithIcons = categories.map((cat, index) => ({
+    ...cat,
+    icon: [<PenTool size={22} strokeWidth={1.8} />, <Flower2 size={22} strokeWidth={1.8} />, <Leaf size={22} strokeWidth={1.8} />, <Sparkles size={22} strokeWidth={1.8} />, <PenTool size={22} strokeWidth={1.8} />, <Flower2 size={22} strokeWidth={1.8} />][index % 6],
+    image: cat.image || `https://placehold.co/600x400?text=${cat.name}`,
+    count: cat.product_count || 0,
+  }));
+
+  const tabs = ["All", ...categories.slice(0, 5).map(c => c.name)];
+
+  // Format price function
+  const formatPrice = (price: any): string => {
+    if (!price) return '0';
+    const numPrice = typeof price === 'string' ? parseInt(price) : price;
+    return numPrice.toLocaleString();
+  };
+
+  if (loading) {
+    return (
+      <>
+        <AnnouncementBar />
+        <Navbar />
+        <div style={{ minHeight: "60vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ width: "48px", height: "48px", border: "3px solid #e8f2e6", borderTopColor: "#758545", borderRadius: "50%", animation: "spin 1s linear infinite" }} />
+        </div>
+        <Footer />
+        <style>{`
+          @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+          }
+        `}</style>
+      </>
+    );
+  }
 
   return (
     <>
@@ -252,7 +337,6 @@ export default function HomePage() {
 
         <div style={{ maxWidth: "1320px", margin: "0 auto", width: "100%", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "60px", alignItems: "center" }} className="hgrid">
           <div>
-            {/* Badge */}
             <div className="hl" style={{ display: "inline-flex", alignItems: "center", gap: "10px", background: "var(--fern-pale)", border: "1.5px solid rgba(31,122,62,0.25)", borderRadius: "999px", padding: "7px 18px 7px 10px", marginBottom: "28px" }}>
               <span style={{ background: "var(--fern)", color: "#fff", borderRadius: "999px", padding: "3px 12px", fontSize: ".62rem", fontWeight: 700, letterSpacing: ".1em" }}>NEW</span>
               <span style={{ fontSize: ".75rem", color: "var(--fern-deep)", fontWeight: 600, letterSpacing: ".03em" }}>Summer Collection 2025</span>
@@ -319,7 +403,6 @@ export default function HomePage() {
             <div style={{ position: "absolute", bottom: "7%", left: "5%", width: "128px", height: "128px", borderRadius: "20px", overflow: "hidden", boxShadow: "0 8px 24px rgba(12,28,16,0.12)", border: "3px solid var(--saffron-pale)", animation: "float2 4s ease-in-out infinite" }}>
               <img src={HERO_IMG3} alt="h3" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             </div>
-            {/* Floating chips */}
             {[
               { top: "12%", left: "0%", label: "4.9 Rated", d: "0s", bg: "var(--saffron-pale)", border: "rgba(230,144,10,0.3)", color: "var(--saffron)" },
               { bottom: "30%", right: "2%", icon: <Truck size={13} />, label: "Free Ship", d: ".6s", bg: "var(--fern-pale)", border: "rgba(31,122,62,0.3)", color: "var(--fern-deep)" },
@@ -343,13 +426,11 @@ export default function HomePage() {
                 {chip.icon} {chip.label}
               </div>
             ))}
-            {/* Decorative ring */}
             <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: "380px", height: "380px", borderRadius: "50%", border: "1.5px solid var(--border-light)", zIndex: -1 }} />
             <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: "460px", height: "460px", borderRadius: "50%", border: "1px dashed var(--fern-pale)", zIndex: -1 }} />
           </div>
         </div>
 
-        {/* Scroll indicator */}
         <div style={{ position: "absolute", bottom: "32px", left: "50%", transform: "translateX(-50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: "7px", animation: "float2 2s ease-in-out infinite" }}>
           <span style={{ fontSize: ".62rem", letterSpacing: ".18em", color: "var(--text-light)", textTransform: "uppercase", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Scroll</span>
           <div style={{ width: "1px", height: "30px", background: "linear-gradient(to bottom, var(--fern-light), transparent)" }} />
@@ -430,8 +511,8 @@ export default function HomePage() {
 
           <div style={{ display: "grid", gridTemplateColumns: "280px 1fr", gap: "28px", alignItems: "stretch" }} className="cgrid">
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              {categoriesWithIcons.map((cat, i) => (
-                <button key={cat.name} onClick={() => setActiveCat(i)} style={{
+              {categoriesWithIcons.slice(0, 6).map((cat, i) => (
+                <button key={cat.id} onClick={() => setActiveCat(i)} style={{
                   display: "flex", alignItems: "center", justifyContent: "space-between",
                   padding: "15px 18px", borderRadius: "var(--r-md)",
                   border: "1.5px solid",
@@ -447,20 +528,20 @@ export default function HomePage() {
                   boxShadow: activeCat === i ? "var(--shadow-sm)" : "none",
                 }}>
                   <span>{cat.name}</span>
-                  <span style={{ fontSize: ".68rem", opacity: .55 }}>{cat.count} items</span>
+                  <span style={{ fontSize: ".68rem", opacity: .55 }}>{cat.count || 0} items</span>
                 </button>
               ))}
             </div>
 
             <div style={{ borderRadius: "var(--r-2xl)", overflow: "hidden", position: "relative", minHeight: "480px", boxShadow: "var(--shadow-lg)" }}>
-              <img key={activeCat} src={categoriesWithIcons[activeCat].img} alt={categoriesWithIcons[activeCat].name} style={{ width: "100%", height: "100%", objectFit: "cover", animation: "scaleIn .45s ease" }} />
+              <img key={activeCat} src={categoriesWithIcons[activeCat]?.image || `https://placehold.co/800x600?text=${categoriesWithIcons[activeCat]?.name}`} alt={categoriesWithIcons[activeCat]?.name} style={{ width: "100%", height: "100%", objectFit: "cover", animation: "scaleIn .45s ease" }} />
               <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(12,28,16,0.88) 0%, rgba(12,28,16,0.2) 55%, transparent 100%)" }} />
               <div style={{ position: "absolute", bottom: "32px", left: "32px", right: "32px", color: "#ffffff" }}>
                 <div style={{ fontSize: ".68rem", color: "var(--fern-light)", fontWeight: 700, letterSpacing: ".16em", textTransform: "uppercase", marginBottom: "8px" }}>Category</div>
-                <h3 style={{ fontFamily: "'Fraunces', serif", fontSize: "clamp(1.6rem,3vw,2.4rem)", fontWeight: 400, marginBottom: "18px" }}>{categoriesWithIcons[activeCat].name}</h3>
+                <h3 style={{ fontFamily: "'Fraunces', serif", fontSize: "clamp(1.6rem,3vw,2.4rem)", fontWeight: 400, marginBottom: "18px" }}>{categoriesWithIcons[activeCat]?.name}</h3>
                 <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
-                  <span style={{ background: "rgba(31,122,62,0.3)", backdropFilter: "blur(10px)", border: "1px solid rgba(31,122,62,0.5)", color: "#d0edda", borderRadius: "999px", padding: "7px 18px", fontSize: ".74rem", fontWeight: 600 }}>{categoriesWithIcons[activeCat].count} Products</span>
-                  <Link href={`/category/${categoriesWithIcons[activeCat].slug}`}>
+                  <span style={{ background: "rgba(31,122,62,0.3)", backdropFilter: "blur(10px)", border: "1px solid rgba(31,122,62,0.5)", color: "#d0edda", borderRadius: "999px", padding: "7px 18px", fontSize: ".74rem", fontWeight: 600 }}>{categoriesWithIcons[activeCat]?.count || 0} Products</span>
+                  <Link href={`/category/${categoriesWithIcons[activeCat]?.slug || categoriesWithIcons[activeCat]?.id}`}>
                     <button style={{ background: "var(--fern)", color: "#fff", border: "none", borderRadius: "999px", padding: "10px 24px", fontSize: ".82rem", fontWeight: 700, cursor: "pointer", letterSpacing: ".02em", transition: "all .22s ease" }}
                       onMouseEnter={e => { e.currentTarget.style.background = "var(--fern-light)"; e.currentTarget.style.transform = "translateY(-2px)"; }}
                       onMouseLeave={e => { e.currentTarget.style.background = "var(--fern)"; e.currentTarget.style.transform = "translateY(0)"; }}
@@ -468,13 +549,13 @@ export default function HomePage() {
                   </Link>
                 </div>
               </div>
-              <div style={{ position: "absolute", top: "20px", right: "20px", background: "rgba(31,122,62,0.25)", backdropFilter: "blur(10px)", border: "1px solid rgba(31,122,62,0.4)", borderRadius: "999px", padding: "7px 16px", fontSize: ".68rem", fontWeight: 700, color: "var(--fern-pale)", letterSpacing: ".06em" }}>✦ {categoriesWithIcons[activeCat].name}</div>
+              <div style={{ position: "absolute", top: "20px", right: "20px", background: "rgba(31,122,62,0.25)", backdropFilter: "blur(10px)", border: "1px solid rgba(31,122,62,0.4)", borderRadius: "999px", padding: "7px 16px", fontSize: ".68rem", fontWeight: 700, color: "var(--fern-pale)", letterSpacing: ".06em" }}>✦ {categoriesWithIcons[activeCat]?.name}</div>
             </div>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(6,1fr)", gap: "10px", marginTop: "22px" }} className="cthumb">
-            {categoriesWithIcons.map((cat, i) => (
-              <div key={cat.name} onClick={() => setActiveCat(i)} style={{
+            {categoriesWithIcons.slice(0, 6).map((cat, i) => (
+              <div key={cat.id} onClick={() => setActiveCat(i)} style={{
                 borderRadius: "var(--r-md)", overflow: "hidden", position: "relative",
                 height: "88px", cursor: "pointer",
                 border: activeCat === i ? "2.5px solid var(--fern)" : "2px solid var(--border-light)",
@@ -483,7 +564,7 @@ export default function HomePage() {
                 animation: `fadeUp .5s ${i * 60}ms ease forwards`, opacity: 0,
                 boxShadow: activeCat === i ? "0 8px 24px rgba(31,122,62,0.25)" : "none",
               }}>
-                <img src={cat.img} alt={cat.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                <img src={cat.image || `https://placehold.co/200x100?text=${cat.name}`} alt={cat.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(12,28,16,0.7), transparent)" }} />
                 <div style={{ position: "absolute", bottom: "7px", left: "8px", color: "#fff", fontSize: ".62rem", fontWeight: 700, letterSpacing: ".04em" }}>{cat.name}</div>
               </div>
@@ -541,10 +622,8 @@ export default function HomePage() {
           >
             <div style={{ position: "absolute", top: "-80px", right: "-80px", width: "320px", height: "320px", borderRadius: "50%", background: "radial-gradient(circle, rgba(230,144,10,0.12), transparent 70%)", pointerEvents: "none" }} />
             <div style={{ position: "absolute", bottom: "-60px", left: "-60px", width: "260px", height: "260px", borderRadius: "50%", background: "radial-gradient(circle, rgba(232,76,30,0.1), transparent 70%)", pointerEvents: "none" }} />
-            {/* dot grid */}
             <div style={{ position: "absolute", inset: 0, backgroundImage: "radial-gradient(circle, rgba(31,122,62,0.12) 1px, transparent 1px)", backgroundSize: "22px 22px", pointerEvents: "none" }} />
 
-            {/* LEFT */}
             <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", zIndex: 2 }}>
               <div style={{
                 display: "inline-flex", alignItems: "center", width: "fit-content",
@@ -564,7 +643,6 @@ export default function HomePage() {
                 Our most coveted pieces in warm ochres and terracotta hues. Perfect for gifting or treating yourself.
               </p>
 
-              {/* Countdown */}
               <div style={{ display: "flex", gap: "12px", marginBottom: "26px" }}>
                 {[{ num: "08", label: "Days" }, { num: "42", label: "Hours" }, { num: "15", label: "Min" }].map((item, i) => (
                   <div key={i} style={{
@@ -579,7 +657,6 @@ export default function HomePage() {
                 ))}
               </div>
 
-              {/* Progress */}
               <div style={{ width: "100%", maxWidth: "340px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px", color: "rgba(255,255,255,0.4)", fontSize: ".67rem", letterSpacing: ".08em", textTransform: "uppercase" }}>
                   <span>Stock Remaining</span><span>24%</span>
@@ -590,9 +667,8 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* RIGHT Product Cards */}
             <div style={{ display: "flex", gap: "20px", justifyContent: "center", zIndex: 2, flexWrap: "wrap" }}>
-              {[{ img: PRODUCT_IMGS[6], price: "$42" }, { img: PRODUCT_IMGS[1], price: "$29" }].map((item, i) => (
+              {[{ img: PRODUCT_IMGS[6], price: "PKR 4,500" }, { img: PRODUCT_IMGS[1], price: "PKR 2,800" }].map((item, i) => (
                 <div key={i} style={{
                   width: "210px", background: "rgba(255,255,255,0.05)",
                   border: "1px solid rgba(255,255,255,0.1)",
@@ -640,45 +716,47 @@ export default function HomePage() {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr 1fr", gridTemplateRows: "auto auto auto", gap: "20px" }} className="bento">
-            {/* BIG FEATURE CARD */}
-            <div style={{
-              gridColumn: "1", gridRow: "1/span 2",
-              borderRadius: "var(--r-2xl)", overflow: "hidden",
-              background: "var(--bg-card)",
-              border: "1.5px solid var(--border-light)",
-              boxShadow: "var(--shadow-md)",
-              cursor: "pointer", display: "flex", flexDirection: "column",
-              transition: "all .4s cubic-bezier(.34,1.56,.64,1)",
-              animation: "fadeUp .6s ease forwards", opacity: 0,
-            }}
-              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.boxShadow = "var(--shadow-xl)"; (e.currentTarget as HTMLElement).style.transform = "translateY(-6px)"; (e.currentTarget as HTMLElement).style.border = "1.5px solid var(--fern-light)"; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.boxShadow = "var(--shadow-md)"; (e.currentTarget as HTMLElement).style.transform = "translateY(0)"; (e.currentTarget as HTMLElement).style.border = "1.5px solid var(--border-light)"; }}
-            >
-              <div style={{ flex: 1, minHeight: "320px", overflow: "hidden", position: "relative" }}>
-                <img src={PRODUCTS[4].img} alt={PRODUCTS[4].name} style={{ width: "100%", height: "100%", objectFit: "cover", transition: "transform .6s ease" }}
-                  onMouseEnter={e => (e.currentTarget as HTMLElement).style.transform = "scale(1.07)"}
-                  onMouseLeave={e => (e.currentTarget as HTMLElement).style.transform = "scale(1)"}
-                />
-                <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(12,28,16,0.65), transparent 50%)" }} />
-                <div style={{ position: "absolute", top: "16px", left: "16px", background: "var(--fern)", color: "#fff", fontSize: ".58rem", fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", padding: "5px 14px", borderRadius: "999px" }}>Bestseller</div>
-              </div>
-              <div style={{ padding: "24px 26px 28px" }}>
-                <div style={{ fontSize: ".62rem", color: "var(--fern)", fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", marginBottom: "5px" }}>Home</div>
-                <div style={{ fontFamily: "'Fraunces', serif", fontSize: "1.35rem", fontWeight: 400, color: "var(--text-primary)", marginBottom: "8px", lineHeight: 1.2 }}>{PRODUCTS[4].name}</div>
-                <p style={{ fontSize: ".82rem", color: "var(--text-muted)", lineHeight: 1.65, marginBottom: "16px" }}>Artisanally woven from premium natural fibres. Brings warmth and texture to any living space.</p>
-                <div style={{ display: "flex", alignItems: "center", gap: "5px", marginBottom: "18px" }}><Stars n={5} /><span style={{ fontSize: ".67rem", color: "var(--text-muted)" }}>({PRODUCTS[4].rv})</span></div>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <span style={{ fontFamily: "'Fraunces', serif", fontSize: "1.6rem", fontWeight: 400, color: "var(--terra)" }}>${PRODUCTS[4].price}</span>
-                  <button style={{ background: "var(--fern-pale)", color: "var(--fern-deep)", border: "1.5px solid var(--fern-light)", borderRadius: "var(--r-md)", padding: "12px 22px", fontSize: ".8rem", fontWeight: 700, cursor: "pointer", transition: "all .22s ease" }}
-                    onMouseEnter={e => { e.currentTarget.style.background = "var(--fern)"; e.currentTarget.style.color = "#fff"; e.currentTarget.style.borderColor = "var(--fern)"; }}
-                    onMouseLeave={e => { e.currentTarget.style.background = "var(--fern-pale)"; e.currentTarget.style.color = "var(--fern-deep)"; e.currentTarget.style.borderColor = "var(--fern-light)"; }}
-                  >Add to Cart →</button>
+            {/* BIG FEATURE CARD - Show first featured product */}
+            {featuredProducts.length > 0 && (
+              <div style={{
+                gridColumn: "1", gridRow: "1/span 2",
+                borderRadius: "var(--r-2xl)", overflow: "hidden",
+                background: "var(--bg-card)",
+                border: "1.5px solid var(--border-light)",
+                boxShadow: "var(--shadow-md)",
+                cursor: "pointer", display: "flex", flexDirection: "column",
+                transition: "all .4s cubic-bezier(.34,1.56,.64,1)",
+                animation: "fadeUp .6s ease forwards", opacity: 0,
+              }}
+                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.boxShadow = "var(--shadow-xl)"; (e.currentTarget as HTMLElement).style.transform = "translateY(-6px)"; (e.currentTarget as HTMLElement).style.border = "1.5px solid var(--fern-light)"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.boxShadow = "var(--shadow-md)"; (e.currentTarget as HTMLElement).style.transform = "translateY(0)"; (e.currentTarget as HTMLElement).style.border = "1.5px solid var(--border-light)"; }}
+              >
+                <div style={{ flex: 1, minHeight: "320px", overflow: "hidden", position: "relative" }}>
+                  <img src={featuredProducts[0].primary_image || `https://placehold.co/800x600?text=${featuredProducts[0].name}`} alt={featuredProducts[0].name} style={{ width: "100%", height: "100%", objectFit: "cover", transition: "transform .6s ease" }}
+                    onMouseEnter={e => (e.currentTarget as HTMLElement).style.transform = "scale(1.07)"}
+                    onMouseLeave={e => (e.currentTarget as HTMLElement).style.transform = "scale(1)"}
+                  />
+                  <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(12,28,16,0.65), transparent 50%)" }} />
+                  <div style={{ position: "absolute", top: "16px", left: "16px", background: "var(--fern)", color: "#fff", fontSize: ".58rem", fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", padding: "5px 14px", borderRadius: "999px" }}>Bestseller</div>
+                </div>
+                <div style={{ padding: "24px 26px 28px" }}>
+                  <div style={{ fontSize: ".62rem", color: "var(--fern)", fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", marginBottom: "5px" }}>{featuredProducts[0].category_name || "Home"}</div>
+                  <div style={{ fontFamily: "'Fraunces', serif", fontSize: "1.35rem", fontWeight: 400, color: "var(--text-primary)", marginBottom: "8px", lineHeight: 1.2 }}>{featuredProducts[0].name}</div>
+                  <p style={{ fontSize: ".82rem", color: "var(--text-muted)", lineHeight: 1.65, marginBottom: "16px" }}>{featuredProducts[0].description?.substring(0, 100) || "Artisanally crafted from premium materials. Brings warmth and texture to any space."}...</p>
+                  <div style={{ display: "flex", alignItems: "center", gap: "5px", marginBottom: "18px" }}><Stars n={featuredProducts[0].rating || 4.5} /><span style={{ fontSize: ".67rem", color: "var(--text-muted)" }}>({featuredProducts[0].review_count || 12})</span></div>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <span style={{ fontFamily: "'Fraunces', serif", fontSize: "1.6rem", fontWeight: 400, color: "var(--terra)" }}>PKR {formatPrice(featuredProducts[0].price)}</span>
+                    <button style={{ background: "var(--fern-pale)", color: "var(--fern-deep)", border: "1.5px solid var(--fern-light)", borderRadius: "var(--r-md)", padding: "12px 22px", fontSize: ".8rem", fontWeight: 700, cursor: "pointer", transition: "all .22s ease" }}
+                      onMouseEnter={e => { e.currentTarget.style.background = "var(--fern)"; e.currentTarget.style.color = "#fff"; e.currentTarget.style.borderColor = "var(--fern)"; }}
+                      onMouseLeave={e => { e.currentTarget.style.background = "var(--fern-pale)"; e.currentTarget.style.color = "var(--fern-deep)"; e.currentTarget.style.borderColor = "var(--fern-light)"; }}
+                    >Add to Cart →</button>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* Product Cards */}
-            {filtered.slice(0, 4).map((p, i) => (
+            {filteredProducts.slice(0, 4).map((p, i) => (
               <div key={p.id} style={{ animation: `fadeUp .5s ${i * 90}ms ease forwards`, opacity: 0 }}>
                 <ProductCard product={p} delay={i * 90} />
               </div>
@@ -741,7 +819,7 @@ export default function HomePage() {
             <h2 style={{ fontFamily: "'Fraunces', serif", fontSize: "clamp(2rem,3vw,3.2rem)", fontWeight: 400, color: "var(--text-primary)" }}>Loved by Thousands</h2>
           </div>
           <div style={{ position: "relative", height: "300px", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-            {/* Left card */}
+            {/* Left card - using mock testimonials since API doesn't have this */}
             <div key={`left-${testi}`} style={{ position: "absolute", left: "3%", width: "470px", height: "215px", background: "var(--bg-card)", border: "1.5px solid var(--border-light)", borderRadius: "var(--r-xl)", padding: "26px 28px", transform: "scale(.92)", opacity: 0.4, zIndex: 2, overflow: "hidden", transition: "all .85s cubic-bezier(.22,1,.36,1)", boxShadow: "var(--shadow-sm)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "14px", marginBottom: "16px" }}>
                 <img src={TESTIMONIALS[(testi - 1 + TESTIMONIALS.length) % TESTIMONIALS.length].img} alt="" style={{ width: "56px", height: "56px", borderRadius: "50%", objectFit: "cover", border: "2px solid var(--border-light)" }} />
@@ -781,7 +859,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Dots */}
           <div style={{ display: "flex", justifyContent: "center", gap: "10px", marginTop: "34px" }}>
             {TESTIMONIALS.map((_, i) => (
               <button key={i} onClick={() => setTesti(i)} style={{ width: i === testi ? "36px" : "9px", height: "9px", borderRadius: "999px", border: "none", background: i === testi ? "var(--fern)" : "var(--border-mid)", cursor: "pointer", transition: "all .4s cubic-bezier(.22,1,.36,1)" }} />
@@ -792,12 +869,10 @@ export default function HomePage() {
 
       {/* ─────────────── NEWSLETTER ─────────────── */}
       <section style={{ padding: "100px 28px", background: "var(--fern)", position: "relative", overflow: "hidden" }}>
-        {/* Bold geometric rings */}
         <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: "700px", height: "700px", borderRadius: "50%", border: "1px solid rgba(255,255,255,0.08)", pointerEvents: "none" }} />
         <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: "500px", height: "500px", borderRadius: "50%", border: "1px solid rgba(255,255,255,0.1)", pointerEvents: "none" }} />
         <div style={{ position: "absolute", top: "-120px", right: "-120px", width: "440px", height: "440px", borderRadius: "50%", background: "radial-gradient(circle, rgba(255,255,255,0.06), transparent 70%)", pointerEvents: "none" }} />
         <div style={{ position: "absolute", bottom: "-100px", left: "-100px", width: "360px", height: "360px", borderRadius: "50%", background: "radial-gradient(circle, rgba(232,76,30,0.15), transparent 70%)", pointerEvents: "none" }} />
-        {/* dot grid */}
         <div style={{ position: "absolute", inset: 0, backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.1) 1px, transparent 1px)", backgroundSize: "24px 24px", pointerEvents: "none" }} />
 
         <div style={{ width: "100%", maxWidth: "900px", margin: "0 auto", textAlign: "center", position: "relative" }}>
@@ -820,19 +895,19 @@ export default function HomePage() {
               onMouseLeave={e => { (e.currentTarget as HTMLElement).style.border = "1.5px solid rgba(255,255,255,0.2)"; (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.12)"; }}
             >
               <input 
-  type="email" 
-  placeholder="Enter your email address" 
-  className="newsletter-input"
-  style={{ 
-    width: "100%", 
-    border: "none", 
-    outline: "none", 
-    background: "transparent", 
-    padding: "15px 20px", 
-    fontSize: ".9rem", 
-    color: "#ffffff",
-  }} 
-/>
+                type="email" 
+                placeholder="Enter your email address" 
+                className="newsletter-input"
+                style={{ 
+                  width: "100%", 
+                  border: "none", 
+                  outline: "none", 
+                  background: "transparent", 
+                  padding: "15px 20px", 
+                  fontSize: ".9rem", 
+                  color: "#ffffff",
+                }} 
+              />
             </div>
 
             <button style={{ height: "56px", padding: "0 36px", borderRadius: "999px", border: "none", background: "#ffffff", color: "var(--fern-deep)", fontSize: ".88rem", fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", cursor: "pointer", transition: "all .3s cubic-bezier(.34,1.56,.64,1)", boxShadow: "0 4px 20px rgba(0,0,0,0.2)" }}
