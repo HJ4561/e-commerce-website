@@ -545,7 +545,7 @@ export default function AccountPage() {
           </Link>
 
           {/* Support Tickets */}
-          <Link href="/account/complaints" style={{ textDecoration: "none" }}>
+          <Link href="/account/support-tickets" style={{ textDecoration: "none" }}>
             <div style={{
               background: colors.white,
               borderRadius: "20px",
@@ -578,7 +578,7 @@ export default function AccountPage() {
               </div>
               <div>
                 <h3 style={{ fontWeight: 600, color: colors.charcoal, marginBottom: "4px" }}>Support Tickets</h3>
-                <p style={{ fontSize: ".75rem", color: colors.muted }}>View your complaints</p>
+                <p style={{ fontSize: ".75rem", color: colors.muted }}>View your support tickets</p>
               </div>
             </div>
           </Link>
